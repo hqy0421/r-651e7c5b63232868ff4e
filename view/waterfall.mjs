@@ -59,14 +59,18 @@ function addressList(row, directory) {
     { label: '读取批次', value: String(row.chunks) },
     ...addresses,
   ];
+  if (row.deliveryId) lines.push({ label: '整卷批次', value: row.deliveryId });
   if (row.error) lines.push({ label: '交付记录', value: row.error });
   const values = element('dl', { className: 'metrics' }, lines.map(({ label, value }) => labelValue(label, value)));
   const rangeDigest = related.length
     ? related.map((entry) => entry.label + ' ' + entry.title + '（' + readableBytes(entry.overlap) + '）').join('、')
     : '无卷页范围可对照';
+  const note = row.role === 'delivery'
+    ? '整卷物理交付 · 同批次页读取都从这份字节切取，不再产生新请求。'
+    : '请求地址对应页 · ' + rangeDigest;
   return [
     values,
-    element('p', { className: 'small', text: '请求地址对应页 · ' + rangeDigest }),
+    element('p', { className: 'small', text: note }),
   ];
 }
 

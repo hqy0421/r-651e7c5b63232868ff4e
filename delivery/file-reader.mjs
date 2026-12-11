@@ -32,7 +32,7 @@ export class FileVolume {
 
   async read(entry, owner, { signal } = {}) {
     const trace = this.trace;
-    const row = trace.begin({ owner, item: entry.id, source: '卷内存', range: entry.range });
+    const row = trace.begin({ owner, item: entry.id, source: '卷内存', range: entry.range, role: 'page' });
     try {
       signal?.throwIfAborted();
       const bytes = this.fileBytes.subarray(entry.start, entry.end + 1);

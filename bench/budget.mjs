@@ -55,10 +55,20 @@ export function budgetFor(desk, scope, includeResident) {
   let rangeBytes = 0;
   let networkRequests = 0;
   if (desk.volume.kind === 'http') {
-    for (const item of items) {
-      if (includeResident || item.additional) {
-        networkRequests += 1;
-        rangeBytes += desk.volume.line === 'whole' ? desk.volume.directory.size : item.entry.bytes;
+    if (desk.volume.line === 'whole') {
+      // 仅整卷线同轮共用一份整卷：有冷页且整卷尚未驻留时，才产生一次整卷请求。
+      const needsWhole = items.some((item) => item.additional > 0)
+        && !desk.volume.wholeVolumeResident();
+      if (needsWhole) {
+        networkRequests = 1;
+        rangeBytes = desk.volume.directory.size;
+      }
+    } else {
+      for (const item of items) {
+        if (includeResident || item.additional) {
+          networkRequests += 1;
+          rangeBytes += item.entry.bytes;
+        }
       }
     }
   }

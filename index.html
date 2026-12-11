@@ -127,12 +127,14 @@
             <select id="trace-filter">
               <option value="all">全部</option>
               <option value="pages">卷页请求</option>
+              <option value="deliveries">整卷交付</option>
               <option value="incomplete">未完成</option>
             </select>
             <button id="trace-download" type="button">下载请求明细</button>
           </div>
         </div>
         <dl id="trace-totals" class="metrics"></dl>
+        <div id="whole-volume"></div>
         <div id="trace-waterfall"></div>
         <div id="byte-budget"></div>
         <div class="table-scroll">

@@ -94,3 +94,81 @@ test('real Chromium observes a short response and the user recovers through the 
     assert.match(await page.locator('#available').textContent(), /N01–N03/);
   });
 });
+
+test('real Chromium shares one whole-volume delivery across the window and later jumps', async () => {
+  await workbench(async (page) => {
+    const wholeResponses = [];
+    page.on('response', (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.endsWith('.rfv') && url.searchParams.get('line') === 'whole') {
+        wholeResponses.push({ status: response.status(), length: Number(response.headers()['content-length']) });
+      }
+    });
+
+    await page.locator('#line').selectOption('whole');
+    await page.locator('.sheet[data-state="ready"]').first().waitFor();
+    await page.waitForTimeout(300);
+
+    // 三页阅读窗只产生一份整卷 200，三张图页都从同批次字节切取。
+    assert.equal(wholeResponses.length, 1);
+    assert.equal(wholeResponses[0].status, 200);
+    const volumeSize = wholeResponses[0].length;
+    const deliveryRows = await page.locator('#trace-rows tr[data-source="整卷 HTTP"]').allTextContents();
+    assert.equal(deliveryRows.length, 1);
+    assert.match(deliveryRows[0], new RegExp((volumeSize / 1024 / 1024).toFixed(2).replace('.', '\\.') + ' MiB'));
+    const cachedPages = await page.locator('#trace-rows tr[data-source="整卷缓存"]').count();
+    assert.equal(cachedPages, 3);
+    assert.match(await page.locator('#available').textContent(), /N01–N03/);
+
+    // 跳读到后面的窗口：页能正常渲染，但不再产生新的整卷请求。
+    await page.locator('#ordinal').fill('10');
+    await page.locator('#jump-form button').click();
+    await page.locator('.sheet[data-state="ready"]').first().waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(wholeResponses.length, 1);
+    assert.equal(await page.locator('#trace-rows tr[data-source="整卷 HTTP"]').count(), 1);
+    assert.equal(await page.locator('#trace-rows tr[data-source="整卷缓存"]').count(), 6);
+
+    // 整卷复核面板给出份数、取用与未取用字节。
+    const summary = await page.locator('#whole-volume').textContent();
+    assert.match(summary, /实际收到 1 份整卷/);
+    assert.match(summary, /仍未取用/);
+  });
+});
+
+test('real Chromium exports a request ledger that reconstructs whole-volume batches', async () => {
+  await workbench(async (page) => {
+    await page.locator('#line').selectOption('whole');
+    await page.locator('.sheet[data-state="ready"]').first().waitFor();
+    await page.waitForTimeout(300);
+
+    const download = page.waitForEvent('download');
+    await page.locator('#trace-download').click();
+    const file = await download;
+    const csv = await readFile(await file.path(), 'utf8');
+    assert.match(csv, /记录角色,整卷批次/);
+
+    const lines = csv.replace(/^\uFEFF/u, '').trim().split(/\r?\n/u).slice(1);
+    const records = lines.map((line) => line.split(','));
+    const deliveries = records.filter((cols) => cols[1] === 'delivery');
+    const pageRows = records.filter((cols) => cols[1] === 'page');
+    assert.equal(deliveries.length, 1);
+    assert.equal(pageRows.length, 3);
+    const batchId = deliveries[0][2];
+    assert.ok(batchId);
+    assert.ok(pageRows.every((cols) => cols[2] === batchId));
+
+    // 列序：10=实际到脚本字节，11=取用页字节。
+    const delivered = Number(deliveries[0][10]);
+    const useful = pageRows.reduce((sum, cols) => sum + Number(cols[11]), 0);
+    assert.ok(delivered > useful && useful > 0);
+
+    // 用整卷复核面板交叉核对未取用字节量（未取用为表格第 5 列）。
+    const unusedCell = await page.locator('#whole-volume tbody tr td:nth-child(5)').first().textContent();
+    const unusedText = /(\d+(?:\.\d+)?) (KiB|MiB)/u.exec(unusedCell);
+    assert.ok(unusedText, '面板应列出未取用字节');
+    const unit = unusedText[2] === 'MiB' ? 1024 * 1024 : 1024;
+    const unusedFromPane = Math.round(Number(unusedText[1]) * unit);
+    assert.ok(Math.abs(unusedFromPane - (delivered - useful)) < unit * 0.05);
+  });
+});

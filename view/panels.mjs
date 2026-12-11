@@ -188,8 +188,11 @@ function traceLine(row) {
     millis(row.elapsedMs),
   ].map((text) => element('td', { text }));
   return element('tr', {
-    title: row.error || row.responseRange,
-    dataset: { source: row.source, owner: row.owner, state: row.state, request: row.id },
+    title: row.error || row.responseRange || (row.deliveryId ? '整卷批次 ' + row.deliveryId : ''),
+    dataset: {
+      source: row.source, owner: row.owner, state: row.state, request: row.id,
+      role: row.role, delivery: row.deliveryId,
+    },
   }, cells);
 }
 

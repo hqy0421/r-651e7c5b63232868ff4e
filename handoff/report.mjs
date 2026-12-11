@@ -3,6 +3,8 @@ import { fileName, sendDownload } from './documents.mjs';
 
 const columns = [
   ['序号', 'id'],
+  ['记录角色', 'role'],
+  ['整卷批次', 'deliveryId'],
   ['操作', 'owner'],
   ['对象', 'item'],
   ['来源', 'source'],

@@ -33,7 +33,18 @@ export function segments(row, scale) {
 }
 
 export function describeAddresses(row, directory) {
-  if (!directory || row.source !== '卷 HTTP') {
+  if (!directory) {
+    return { addresses: [], related: [] };
+  }
+  if (row.role === 'delivery') {
+    return {
+      addresses: [
+        { label: '响应声明地址', value: '整卷 0–' + (directory.size - 1) + '／' + directory.size },
+      ],
+      related: [],
+    };
+  }
+  if (row.source !== '卷 HTTP' && row.source !== '整卷缓存') {
     return { addresses: [], related: [] };
   }
   const request = parseRangeHeader(row.range, directory.size);
@@ -50,7 +61,7 @@ export function describeAddresses(row, directory) {
       label: '响应声明地址',
       value: response.start + '–' + response.end + '／' + response.size,
     });
-  } else if (row.status === 200) {
+  } else if (row.status === 200 || row.source === '整卷缓存') {
     addresses.push({
       label: '响应声明地址',
       value: '整卷 ' + directory.size + ' 字节',

@@ -34,7 +34,7 @@ export function uiBindings() {
     'search-summary', 'search-results', 'window-title', 'back', 'forward', 'jump-form',
     'ordinal', 'window-length', 'mode', 'resume', 'progress', 'available', 'handoff-window',
     'notice', 'viewport', 'read-selection', 'handoff-selection', 'inspection', 'trace-filter',
-    'trace-download', 'trace-totals', 'trace-rows',
+    'trace-download', 'trace-totals', 'trace-rows', 'whole-volume',
   ];
   return Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
 }

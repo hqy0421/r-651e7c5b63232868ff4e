@@ -11,6 +11,8 @@ function out(row, now) {
     owner: row.owner,
     item: row.item,
     source: row.source,
+    role: row.role,
+    deliveryId: row.deliveryId,
     range: row.range,
     responseRange: row.responseRange,
     status: row.status,
@@ -49,7 +51,7 @@ export class TraceBook {
     }
   }
 
-  begin({ owner, item, source, range = '' }) {
+  begin({ owner, item, source, range = '', deliveryId = '', role = 'request' }) {
     const now = performance.now();
     const row = {
       id: ++this.sequence,
@@ -60,6 +62,8 @@ export class TraceBook {
       owner,
       item,
       source,
+      role,
+      deliveryId,
       range,
       responseRange: null,
       status: null,

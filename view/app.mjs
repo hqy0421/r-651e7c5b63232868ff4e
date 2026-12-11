@@ -13,6 +13,7 @@ import { HandoffCheckPane } from './handoff-check.mjs';
 import { ProfilePane } from './profile.mjs';
 import { WaterfallPane } from './waterfall.mjs';
 import { BudgetPane } from './budget.mjs';
+import { WholeVolumePane } from './whole-pane.mjs';
 
 const bind = uiBindings();
 const catalog = new CatalogPane(bind.catalog, bind['label-matches']);
@@ -26,6 +27,7 @@ const review = new HandoffCheckPane(document.getElementById('handoff-check'), ()
 const profile = new ProfilePane(document.getElementById('station-profile'), desk);
 const waterfall = new WaterfallPane(document.getElementById('trace-waterfall'));
 const budget = new BudgetPane(document.getElementById('byte-budget'), desk);
+const wholePane = new WholeVolumePane(document.getElementById('whole-volume'));
 
 function paint() {
   frame = null;
@@ -36,6 +38,7 @@ function paint() {
   comparison.sync(desk);
   search.sync(desk);
   syncLedger(bind, desk);
+  wholePane.sync(desk);
   coverage.sync(desk);
   review.sync();
   profile.sync();

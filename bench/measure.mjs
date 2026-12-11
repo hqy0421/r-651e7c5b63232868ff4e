@@ -37,7 +37,9 @@ export function reportRows(trace, filter) {
   return trace.snapshot().filter((row) => {
     switch (filter) {
       case 'pages':
-        return row.source === '卷 HTTP';
+        return row.role === 'page';
+      case 'deliveries':
+        return row.role === 'delivery';
       case 'incomplete':
         return row.state !== 'complete';
       default:
@@ -58,7 +60,7 @@ export function totalsFor(rows) {
     elapsed: 0,
   };
   for (const row of rows) {
-    if (row.source.endsWith('HTTP')) {
+    if (row.role === 'delivery' || row.source.endsWith('HTTP')) {
       totals.requests += 1;
     } else {
       totals.copies += 1;
@@ -71,6 +73,46 @@ export function totalsFor(rows) {
     totals.elapsed = Math.max(totals.elapsed, row.relativeStartMs + row.elapsedMs);
   }
   return totals;
+}
+
+// 整卷兼容线复核：按整卷批次归并，给出实际收到的整卷份数、
+// 各批次被图页取用的字节以及仍未取用的字节量。
+export function wholeVolumeSummary(rows, directory) {
+  const deliveries = new Map();
+  for (const row of rows) {
+    if (row.role !== 'delivery' || !row.deliveryId) continue;
+    deliveries.set(row.deliveryId, {
+      deliveryId: row.deliveryId,
+      status: row.status,
+      state: row.state,
+      volumeBytes: row.bytes,
+      usefulBytes: 0,
+      pageCount: 0,
+      pages: [],
+    });
+  }
+  for (const row of rows) {
+    if (row.role !== 'page' || !row.deliveryId) continue;
+    const batch = deliveries.get(row.deliveryId);
+    if (!batch) continue;
+    batch.usefulBytes += row.state === 'complete' ? row.useful : 0;
+    if (row.state === 'complete') {
+      batch.pageCount += 1;
+      batch.pages.push(row.item);
+    }
+  }
+  const batches = [...deliveries.values()].map((batch) => ({
+    ...batch,
+    unusedBytes: Math.max(0, batch.volumeBytes - batch.usefulBytes),
+  }));
+  return {
+    batches,
+    copies: batches.length,
+    volumeSize: directory?.size ?? 0,
+    deliveredBytes: batches.reduce((sum, batch) => sum + batch.volumeBytes, 0),
+    usefulBytes: batches.reduce((sum, batch) => sum + batch.usefulBytes, 0),
+    unusedBytes: batches.reduce((sum, batch) => sum + batch.unusedBytes, 0),
+  };
 }
 
 export function readableBytes(bytes) {

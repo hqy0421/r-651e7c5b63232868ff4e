@@ -1,6 +1,7 @@
 
 import { Directory } from '../folio/directory.mjs';
 import { decodeJson, parseContentRange } from '../folio/format.mjs';
+import { WholeVolumeCache } from './whole-volume.mjs';
 
 export class DeliveryError extends Error {
   constructor(message, options) {
@@ -85,11 +86,25 @@ export class HttpVolume {
     this.address = address;
     this.kind = 'http';
     this.line = line;
+    this.whole = line === 'whole'
+      ? new WholeVolumeCache({ address, directory, trace })
+      : null;
+  }
+
+  // 预算面板据此判断整卷是否已在本轮到过浏览器。
+  wholeVolumeResident() {
+    return this.whole?.isResident() ?? false;
   }
 
   async read(entry, owner, { signal } = {}) {
+    if (this.whole) {
+      if (signal && this.whole.scope !== signal) {
+        this.whole.scope = signal;
+      }
+      return this.whole.read(entry, owner);
+    }
     const trace = this.trace;
-    const row = trace.begin({ owner, item: entry.id, source: '卷 HTTP', range: entry.range });
+    const row = trace.begin({ owner, item: entry.id, source: '卷 HTTP', range: entry.range, role: 'page' });
     try {
       const response = await fetchLocal(this.address, { headers: { Range: entry.range }, signal });
       const responseRange = response.headers.get('Content-Range');
